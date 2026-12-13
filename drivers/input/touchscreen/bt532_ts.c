@@ -90,14 +90,28 @@ static void bt532_firmware_check(void);
 #define TSP_HW_ID_INDEX_NO_LCD  0x11
 
 /* Upgrade Method*/
+/*
+ * The built-in firmware images are the SM-T230NU (degas) panels'. On goya
+ * (SM-T110) the panel reports a different HW ID, so automatic upgrade
+ * would flash degas firmware into goya's controller: never auto-flash
+ * there. The sysfs-triggered update is still available.
+ */
+#ifdef CONFIG_MACH_GOYA
+#define TOUCH_ONESHOT_UPGRADE		0
+#else
 #define TOUCH_ONESHOT_UPGRADE		1
+#endif
 /* if you use isp mode, you must add i2c device :
 name = "zinitix_isp" , addr 0x50*/
 
 /* resolution offset */
 #define ABS_PT_OFFSET			(-1)
 
+#ifdef CONFIG_MACH_GOYA
+#define TOUCH_FORCE_UPGRADE		0
+#else
 #define TOUCH_FORCE_UPGRADE		1
+#endif
 #define USE_CHECKSUM			1
 #define CHECK_HWID					1
 

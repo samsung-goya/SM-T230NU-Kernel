@@ -1516,7 +1516,9 @@
 	};
 };
 
-/include/ "mmp-dsi-panel-s6d7aa0x-boe-wxga-video.dtsi"
-/include/ "mmp-dsi-panel-s6d7aa0x-sdc-wxga-video.dtsi"
-
+/*
+ * goya has only the VX5B3D DSI-to-LVDS bridge (1024x600). The degas
+ * S6D7AA0X panels must not be listed: without lcd_id= from the bootloader
+ * the driver takes the first panel node.
+ */
 /include/ "mmp-dsi-panel-vx5b3d-lvds-wsvga.dtsi"

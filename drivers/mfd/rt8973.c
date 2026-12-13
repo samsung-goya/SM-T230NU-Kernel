@@ -1308,8 +1308,8 @@ err_nomem:
 err_reset_rt8973_fail:
 err_i2c_func:
 err_parse_dt:
-	if (pdata && client->dev.of_node)
-		kfree(pdata);
+	/* pdata came from devm_kzalloc(): devres frees it, kfree() here
+	 * freed it twice and corrupted the slab */
 	return ret;
 }
 
@@ -1335,8 +1335,7 @@ static int rt8973_remove(struct i2c_client *client)
 		wakeup_source_trash(&chip->muic_wakeup_src);
 		kfree(chip);
 	}
-	if (client->dev.of_node)
-		kfree(pdata);
+	/* platform data is devm-managed; "pdata" here is the chip anyway */
 	return 0;
 
 }

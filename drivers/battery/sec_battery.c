@@ -5615,7 +5615,7 @@ err_wake_lock:
 	wake_lock_destroy(&battery->cable_wake_lock);
 	wake_lock_destroy(&battery->vbus_wake_lock);
 	mutex_destroy(&battery->adclock);
-	kfree(pdata);
+	/* pdata is devm-managed (DT) or board data: not ours to free */
 err_bat_free:
 	kfree(battery);
 

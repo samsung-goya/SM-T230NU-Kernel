@@ -895,8 +895,11 @@ static void clk_cpu_init(struct clk_hw *hw)
 	__init_fc_setting(core->params->apmu_base);
 	cur_cpu_op = cpu_rate2_op_ptr(cur_op.pclk, &op_index);
 	if ((cur_op.ap_clk_src != cur_cpu_op->ap_clk_src) ||
-	    (cur_op.pclk != cur_cpu_op->pclk))
-		BUG_ON("Boot CPU PP is not supported!");
+	    (cur_op.pclk != cur_cpu_op->pclk)) {
+		/* the first FC moves the core onto a table point */
+		WARN(1, "Boot CPU PP %uMHz (src %uMHz) is not in the table, using %uMHz\n",
+		     cur_op.pclk, cur_op.ap_clk_src, cur_cpu_op->pclk);
+	}
 	hw->clk->rate = cur_cpu_op->pclk * MHZ;
 	hw->clk->parent = cur_cpu_op->parent;
 
@@ -1951,7 +1954,9 @@ static void clk_axi_init(struct clk_hw *hw)
 	cur_axi_op = &axi_opt[op_index];
 	if ((cur_op.axi_clk_src != cur_axi_op->axi_clk_src) ||
 	    (cur_op.aclk != cur_axi_op->aclk))
-		BUG_ON("Boot AXI PP is not supported!");
+		/* the first FC moves AXI onto a table point */
+		WARN(1, "Boot AXI PP %uMHz (src %uMHz) is not in the table, using %uMHz\n",
+		     cur_op.aclk, cur_op.axi_clk_src, cur_axi_op->aclk);
 
 	/* support dc_stat? */
 	if (axi->params->dcstat_support) {

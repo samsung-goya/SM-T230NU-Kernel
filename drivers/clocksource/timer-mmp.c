@@ -491,6 +491,47 @@ int __init mmp_counter_init(int tid, int cid, int mode, int usg, int rating,
 	mt->counters[cid].timer = mt;
 	mt->counters[cid].cpu = cpu;
 
+	/*
+	 * Program the counter (clock select, free-running mode, clear status,
+	 * enable) before registering it.  Registering a clockevent arms it
+	 * straight away; doing this afterwards switched the clock under a live
+	 * match and cleared its status, losing the first tick for good.
+	 */
+	tmp = __raw_readl(mt->base + TMR_CCR);
+	switch (cnt_freq) {
+	case CLOCK_TICK_RATE_32KHZ:
+		if (cid == 2)
+			tmp |= TMR_CCR_CS_2(2);
+		else if (cid == 1)
+			tmp |= TMR_CCR_CS_1(1);
+		else if (cid == 0)
+			tmp |= TMR_CCR_CS_0(1);
+		break;
+	case CLOCK_TICK_RATE_1KHZ:
+		if (cid == 2)
+			tmp |= TMR_CCR_CS_2(1);
+		else if (cid == 1)
+			tmp |= TMR_CCR_CS_1(2);
+		break;
+	}
+	__raw_writel(tmp, mt->base + TMR_CCR);
+
+	/* set timer to free-running mode */
+	tmp = __raw_readl(mt->base + TMR_CMR) | TMR_CER_COUNTER(cid);
+	__raw_writel(tmp, mt->base + TMR_CMR);
+
+	/* free-running */
+	__raw_writel(0x0, mt->base + TMR_PLCR(cid));
+	/* clear status */
+	__raw_writel(0x7, mt->base + TMR_ICR(cid));
+
+	/* enable counter */
+	tmp = __raw_readl(mt->base + TMR_CER) | TMR_CER_COUNTER(cid);
+	__raw_writel(tmp, mt->base + TMR_CER);
+
+	while (delay--)
+		__raw_writel(tmp, mt->base + TMR_CER);
+
 	if (usg & MMP_TIMER_COUNTER_CLKSRC) {
 		if (mode == MMP_TIMER_COUNTER_ONESHOT) {
 			pr_err("Clksrc cannot use oneshot mode!\n");
@@ -590,41 +631,6 @@ int __init mmp_counter_init(int tid, int cid, int mode, int usg, int rating,
 			}
 		}
 	}
-
-	tmp = __raw_readl(mt->base + TMR_CCR);
-	switch (cnt_freq) {
-	case CLOCK_TICK_RATE_32KHZ:
-		if (cid == 2)
-			tmp |= TMR_CCR_CS_2(2);
-		else if (cid == 1)
-			tmp |= TMR_CCR_CS_1(1);
-		else if (cid == 0)
-			tmp |= TMR_CCR_CS_0(1);
-		break;
-	case CLOCK_TICK_RATE_1KHZ:
-		if (cid == 2)
-			tmp |= TMR_CCR_CS_2(1);
-		else if (cid == 1)
-			tmp |= TMR_CCR_CS_1(2);
-		break;
-	}
-	__raw_writel(tmp, mt->base + TMR_CCR);
-
-	/* set timer to free-running mode */
-	tmp = __raw_readl(mt->base + TMR_CMR) | TMR_CER_COUNTER(cid);
-	__raw_writel(tmp, mt->base + TMR_CMR);
-
-	/* free-running */
-	__raw_writel(0x0, mt->base + TMR_PLCR(cid));
-	/* clear status */
-	__raw_writel(0x7, mt->base + TMR_ICR(cid));
-
-	/* enable counter */
-	tmp = __raw_readl(mt->base + TMR_CER) | TMR_CER_COUNTER(cid);
-	__raw_writel(tmp, mt->base + TMR_CER);
-
-	while (delay--)
-		__raw_writel(tmp, mt->base + TMR_CER);
 
 	return 0;
 }

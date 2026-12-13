@@ -756,7 +756,9 @@ static void mmp_dsi_panel_start(struct mmp_panel *panel, int status)
 	}
 
 	if (status) {
-		update_mdnie_mode(&lcd->mdnie);
+		/* mdnie (and its lock) only exists on panels that have it */
+		if (lcd->mdnie.support)
+			update_mdnie_mode(&lcd->mdnie);
 		/* after video on, wait more than 2 frames */
 		msleep(33);
 	}

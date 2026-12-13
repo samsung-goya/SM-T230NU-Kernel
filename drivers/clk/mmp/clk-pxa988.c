@@ -111,8 +111,12 @@ static unsigned long pll3_vco_default;
 static unsigned long pll3_default;
 static unsigned long pll3p_default;
 
-/* parameter passed from cmdline to identify DDR mode */
-static int ddr_mode;
+/*
+ * parameter passed from cmdline to identify DDR mode:
+ * 0 = PLL2 1600 MHz VCO (DDR 400), 1 = PLL2 2132 MHz VCO (DDR 533).
+ * -1 = not given; then a board default applies (see pxa988_pll_init).
+ */
+static int ddr_mode = -1;
 static int __init __init_ddr_mode(char *arg)
 {
 	int n;
@@ -698,6 +702,15 @@ void __init pxa988_pll_init(void *mpmu_base, void *apbs_base, void *apmu_base)
 	pll2_ssc_modsel_reg.regoff = apbs_base + 0x11c;
 	pll2_ssc_ctrl_reg.regoff = apbs_base + 0x11c;
 
+	/*
+	 * goya (PXA986): the Samsung bootloader leaves PLL2 at 1066 MHz
+	 * (DDR 533) and does not pass ddr_mode=, so default to mode 1 there.
+	 * Otherwise clk_pll_vco_init() finds the VCO 33% off the 1600 MHz
+	 * default and hits its BUG_ON before the console is up.
+	 */
+	if (ddr_mode < 0)
+		ddr_mode = of_machine_is_compatible("mrvl,pxa986-sec") ? 1 : 0;
+
 	if (ddr_mode)
 		pll2_vco_params.default_vco_rate = 2132 * MHZ_TO_HZ;
 	else
@@ -1178,6 +1191,22 @@ static struct axi_opt axi266_oparray[] = {
 	},
 };
 
+/* PXA986/988 with LPDDR533, from the 3.4 goya lpddr533_axi_oparray_z3ax */
+static struct axi_opt axi208_oparray_988[] = {
+	{
+		.aclk = 78,
+		.axi_clk_sel = 0x1,
+	},
+	{
+		.aclk = 156,
+		.axi_clk_sel = 0x1,
+	},
+	{
+		.aclk = 208,
+		.axi_clk_sel = 0x0,
+	},
+};
+
 struct axi_params axi_params = {
 	.axi_offset = &axi_reg_off,
 	.parent_table = axi_parent_table,
@@ -1227,15 +1256,24 @@ void __init pxa988_acpu_init(void __iomem *apmu_base, void __iomem *mpmu_base,
 		hwdfc_flag = MMP_DDR_HWDFC_WR;
 	} else if (cpu_is_pxa988() || cpu_is_pxa986()) {
 		/*
-		 * Dual A9: own CPU PP table.  Without DVFS (no voltage scaling
-		 * for this SoC yet) stay at or below 800MHz.  DDR table index
-		 * is left at its default and the 1088 DLL bypass is not used.
+		 * Dual A9: own CPU PP table.  The Samsung bootloader leaves the
+		 * core at 1066MHz (PLL2) with a voltage that supports it, and
+		 * clk_cpu_init() refuses a boot rate missing from the table, so
+		 * the cap must not be below 1066MHz.  Without DVFS the voltage
+		 * stays at that boot level for every point, which is safe; the
+		 * 1205MHz PLL3P point stays out.  DDR table index is left at
+		 * its default and the 1088 DLL bypass is not used.
 		 */
 		core_params->cpu_opt = pxa988_op_array;
 		core_params->cpu_opt_size = ARRAY_SIZE(pxa988_op_array);
 		core_params->cpu_rtcwtc_table = cpu_rtcwtc_988;
 		core_params->cpu_rtcwtc_table_size = ARRAY_SIZE(cpu_rtcwtc_988);
-		core_params->max_cpurate = 800;
+		core_params->max_cpurate = 1066;
+		if (ddr_mode) {
+			axi_params.axi_opt = axi208_oparray_988;
+			axi_params.axi_opt_size =
+				ARRAY_SIZE(axi208_oparray_988);
+		}
 		ddr_clk_flag = 0;
 	} else {
 		/* For 1088, ddr reg table index is 1, 3, 5 */
